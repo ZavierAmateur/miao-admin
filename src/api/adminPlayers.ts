@@ -1,6 +1,6 @@
 import { apiRequest } from './client'
 
-export type PlayerPlatform = 'wechat' | 'bytedance'
+export type PlayerPlatform = 'wechat' | 'douyin'
 export type PlayerStatus = 'active' | 'banned'
 
 export interface SaveSummary {

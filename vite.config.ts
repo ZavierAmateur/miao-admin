@@ -67,6 +67,7 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     test: {
+      server: { deps: { inline: ['element-plus'] } },
       environment: 'happy-dom',
       globals: true,
       setupFiles: './src/test/setup.ts',

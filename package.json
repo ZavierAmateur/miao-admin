@@ -7,6 +7,8 @@
     "dev": "vite",
     "dev:cloud": "vite --mode cloud",
     "build": "vue-tsc -b && vite build",
+    "build:test": "sh deploy/build-admin.sh test",
+    "build:prod": "sh deploy/build-admin.sh production",
     "preview": "vite preview",
     "typecheck": "vue-tsc -b",
     "lint": "eslint .",

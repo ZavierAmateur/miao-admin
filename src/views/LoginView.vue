@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { runtimeConfig } from '../config/runtime'
 import { Lock, User } from '@element-plus/icons-vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -67,7 +68,7 @@ onMounted(() => {
 <template>
   <main class="login-page">
     <section class="intro">
-      <div class="eyebrow">MIAO TRAVEL · INTERNAL</div>
+      <div class="eyebrow">{{ runtimeConfig.environment === 'production' ? '正式管理后台' : '测试管理后台' }}</div>
       <h1>让每一次运营操作<br />都有边界，也有记录。</h1>
       <p>用户查询、云存档诊断与脱敏错误日志按权限开放，高风险操作均由后端鉴权。</p>
       <div class="guard-list"><span>HttpOnly 会话</span><span>RBAC 权限</span><span>全链路审计</span></div>

@@ -1,0 +1,26 @@
+# Preparation template. Provision users/runtime/config and pass API gates first.
+[Unit]
+Description=Miao API (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=miao-api-%i
+Group=miao-api-%i
+WorkingDirectory=/opt/miao-api/%i/current
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/miao-api/%i.env
+ExecStart=/opt/miao-runtime/node/bin/node dist/server.js
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+InaccessiblePaths=/srv/svn /etc/apache2 /etc/ssl/private
+StateDirectory=miao-api-%i
+
+[Install]
+WantedBy=multi-user.target

@@ -24,6 +24,10 @@ export async function apiRequest<T>(path: `/admin/v1/${string}`, options: Reques
       ? undefined
       : isFormData ? options.body as FormData : JSON.stringify(options.body),
   })
+  const actualEnvironment = response.headers.get('x-miao-environment')
+  if (runtimeConfig.environment !== 'development' && (response.ok || actualEnvironment !== null) && actualEnvironment !== runtimeConfig.environment) {
+    throw new ApiRequestError(409, 'ENVIRONMENT_MISMATCH', '后台环境无法确认或不匹配，请检查服务配置')
+  }
   const contentType = response.headers.get('content-type') ?? ''
   const payload: unknown = contentType.includes('application/json') ? await response.json() : undefined
 

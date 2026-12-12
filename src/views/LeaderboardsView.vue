@@ -15,8 +15,8 @@ const errorMessage = ref('')
 const rows = ref<LevelLeaderboardItem[]>([])
 const page = ref(1)
 const hasMore = ref(false)
-const filters = reactive<{ nickName: string; platform: '' | PlayerPlatform; playerId: string }>({
-  nickName: '', platform: '', playerId: '',
+const filters = reactive<{ nickName: string; platform: PlayerPlatform; playerId: string }>({
+  nickName: '', platform: 'wechat', playerId: '',
 })
 
 async function load(targetPage = page.value): Promise<void> {
@@ -45,7 +45,7 @@ async function search(): Promise<void> {
 
 async function resetFilters(): Promise<void> {
   filters.nickName = ''
-  filters.platform = ''
+  filters.platform = 'wechat'
   filters.playerId = ''
   await load(1)
 }
@@ -59,7 +59,7 @@ onMounted(() => load())
 
 <template>
   <section>
-    <header class="page-heading"><h1>排行榜</h1><p>按微信昵称、平台或用户 ID 筛选全平台排行榜；游戏内微信好友榜由微信开放数据域独立提供。</p></header>
+    <header class="page-heading"><h1>排行榜</h1><p>按微信昵称、平台或用户 ID 查看各平台独立排行榜；游戏内微信好友榜由微信开放数据域独立提供。</p></header>
     <el-card shadow="never" class="ranking-card">
       <el-tabs v-model="activeTab">
         <el-tab-pane label="闯关榜" name="level">
@@ -68,9 +68,9 @@ onMounted(() => load())
               <el-input v-model="filters.nickName" clearable placeholder="输入昵称关键字" style="width: 190px" />
             </el-form-item>
             <el-form-item label="平台">
-              <el-select v-model="filters.platform" clearable placeholder="全部" style="width: 130px">
+              <el-select v-model="filters.platform" placeholder="全部" style="width: 130px">
                 <el-option label="微信" value="wechat" />
-                <el-option label="抖音" value="bytedance" />
+                <el-option label="抖音" value="douyin" />
               </el-select>
             </el-form-item>
             <el-form-item label="用户 ID">
