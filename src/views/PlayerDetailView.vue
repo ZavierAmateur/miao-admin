@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ArrowLeft, Refresh } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import 'element-plus/es/components/message-box/style/css'
+import 'element-plus/es/components/message/style/css'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { editRebuildPlayerData, getRebuildPlayer, type RebuildPlayer, type RebuildPlayerDataEdit, type RebuildPlayerDataField } from '../api/adminRebuild'
@@ -81,6 +83,16 @@ async function submitEdit() {
   submitting.value = true; editError.value = ''
   let refresh = false
   try {
+    if (!retryRequest.value && request.changes.currentLevel !== undefined) {
+      try {
+        await ElMessageBox.confirm(
+          `玩家 ${id} 将从第 ${values.currentLevel} 关推进到第 ${request.changes.currentLevel} 关。原关卡的续玩存档将失效，保存后无法在后台回退。确认保存本次修改吗？`,
+          '确认推进关卡',
+          { type: 'warning', confirmButtonText: '确认修改', cancelButtonText: '取消', closeOnClickModal: false },
+        )
+      } catch { return }
+      if (!isCurrent(ticket, id) || !canEdit.value || !editVisible.value) return
+    }
     const result = await editRebuildPlayerData(id, request)
     if (!isCurrent(ticket, id)) return
     if (result.player.id !== id || result.player.platform !== activePlayer.platform) throw new Error('返回的玩家与当前账号不一致')
@@ -159,7 +171,7 @@ onBeforeUnmount(() => { generation++ })
           />
         </el-form-item>
       </el-form>
-      <small>关卡只能向前调整，下次进入关卡时生效。</small>
+      <small>关卡只能向前调整。游戏同步后，新开局时生效。</small>
       <template #footer>
         <el-button :disabled="submitting" @click="editVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" :disabled="!player || loading || (!retryRequest && !formValid)" @click="submitEdit">

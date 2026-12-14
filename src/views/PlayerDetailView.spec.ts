@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { reactive } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { describe, expect, it, vi } from 'vitest'
 import PlayerDetailView from './PlayerDetailView.vue'
 import { editRebuildPlayerData, getRebuildPlayer, type RebuildPlayer } from '../api/adminRebuild'
@@ -16,7 +17,9 @@ const snapshot = (id: string, coins = 300, currentLevel = 19): RebuildPlayer => 
   progress: { highestClearedLevel: currentLevel - 1, currentLevel, saveUpdatedAt: 2 },
 })
 const editApi = vi.mocked(editRebuildPlayerData), detailApi = vi.mocked(getRebuildPlayer)
+const confirmed = 'confirm' as Awaited<ReturnType<typeof ElMessageBox.confirm>>
 async function setup(writable = true) {
+  const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(confirmed)
   editApi.mockReset(); detailApi.mockReset().mockResolvedValue(snapshot('10000002'))
   const state = reactive({ params: { playerId: '10000002' } }); route.current = state
   const pinia = createPinia()
@@ -25,9 +28,44 @@ async function setup(writable = true) {
   await flushPromises()
   const button = (label: string) => { const item = wrapper.findAll('button').find(b => b.text().trim() === label); if (!item) throw Error('缺少按钮：' + label); return item }
   const open = async () => { await button('编辑用户数据').trigger('click'); await flushPromises() }
-  return { wrapper, state, button, open }
+  return { wrapper, state, button, open, confirm }
 }
 describe('编辑用户数据', () => {
+  it('取消跳关时保留草稿且不提交资产，重新确认只提交一次', async () => {
+    const f = await setup(); await f.open()
+    await f.wrapper.get('input[aria-label="当前关卡"]').setValue('25')
+    await f.wrapper.get('input[aria-label="金币"]').setValue('500')
+    f.confirm.mockRejectedValueOnce('cancel')
+    await f.button('保存').trigger('click'); await flushPromises()
+    expect(f.confirm).toHaveBeenCalledTimes(1)
+    expect(f.confirm.mock.calls[0]?.[0]).toMatch(/19.*25.*存档.*失效/)
+    expect(editApi).not.toHaveBeenCalled()
+    expect((f.wrapper.get('input[aria-label="金币"]').element as HTMLInputElement).value).toBe('500')
+    editApi.mockResolvedValue({ player: snapshot('10000002', 500, 25), alreadyApplied: false })
+    await Promise.all([f.button('保存').trigger('click'), f.button('保存').trigger('click')]); await flushPromises()
+    expect(f.confirm).toHaveBeenCalledTimes(2); expect(editApi).toHaveBeenCalledTimes(1)
+    expect(editApi.mock.calls[0]?.[1].changes).toEqual({ currentLevel: 25, coins: 500 })
+    f.wrapper.unmount()
+  })
+  it('确认框打开时切换用户，旧确认不会提交', async () => {
+    const f = await setup(); await f.open()
+    await f.wrapper.get('input[aria-label="当前关卡"]').setValue('25')
+    let proceed!: () => void
+    f.confirm.mockImplementationOnce(() => new Promise(resolve => { proceed = () => resolve(confirmed) }))
+    await f.button('保存').trigger('click'); expect(f.confirm).toHaveBeenCalledTimes(1)
+    detailApi.mockResolvedValueOnce(snapshot('10000003')); f.state.params.playerId = '10000003'
+    proceed(); await flushPromises(); expect(editApi).not.toHaveBeenCalled(); f.wrapper.unmount()
+  })
+  it('已确认推进关卡后重试同一次保存，无需再次确认', async () => {
+    const f = await setup(); await f.open()
+    await f.wrapper.get('input[aria-label="当前关卡"]').setValue('25')
+    editApi.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ player: snapshot('10000002', 300, 25), alreadyApplied: true })
+    await f.button('保存').trigger('click'); await flushPromises()
+    await f.button('重试保存').trigger('click'); await flushPromises()
+    expect(f.confirm).toHaveBeenCalledTimes(1); expect(editApi.mock.calls[1]).toEqual(editApi.mock.calls[0])
+    f.wrapper.unmount()
+  })
   it('入口位于资料区，移除旧入口，预填所有数值且未改动不允许保存', async () => {
     const f = await setup(); expect(f.wrapper.text()).not.toContain('调整资产'); await f.open()
     for (const [label, value] of [['金币', '300'], ['体力', '9'], ['撤回道具', '1'], ['刷新道具', '2'], ['提示道具', '3'], ['免广告道具', '4'], ['当前关卡', '19']])
@@ -55,7 +93,7 @@ describe('编辑用户数据', () => {
     let reject!: (error: Error) => void
     editApi.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail })).mockResolvedValueOnce({ player: snapshot('10000002', 500), alreadyApplied: true })
     await Promise.all([f.button('保存').trigger('click'), f.button('保存').trigger('click')]); expect(editApi).toHaveBeenCalledTimes(1)
-    reject(new TypeError('Failed to fetch')); await flushPromises()
+    expect(f.confirm).not.toHaveBeenCalled(); reject(new TypeError('Failed to fetch')); await flushPromises()
     expect(f.wrapper.get('input[aria-label="金币"]').attributes('disabled')).toBeDefined()
     await f.button('重试保存').trigger('click'); await flushPromises(); expect(editApi.mock.calls[1]).toEqual(editApi.mock.calls[0]); f.wrapper.unmount()
   })
