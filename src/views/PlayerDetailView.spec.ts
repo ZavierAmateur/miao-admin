@@ -81,9 +81,9 @@ describe('编辑用户数据', () => {
     expect(editApi).toHaveBeenCalledWith('10000002', {opId: expect.any(String), changes: {coins: 500, currentLevel: 25}, expected: {adminRevision: 3, walletRevision: 12, values: {coins: 300, currentLevel: 19}}})
     expect(f.wrapper.text()).toMatch(/金币\s*500/); expect(f.wrapper.text()).toContain('第 25 关'); f.wrapper.unmount()
   })
-  it('禁止关卡后退、小数、空值和越界数量，原关卡不变时可编辑资产', async () => {
+  it('禁止关卡小数、空值和越界数量，原关卡不变时可编辑资产', async () => {
     const f = await setup(); await f.open(); const level = f.wrapper.get('input[aria-label="当前关卡"]')
-    for (const value of ['9', '0', '151', '20.5', '']) { await level.setValue(value); expect(f.button('保存').attributes('disabled')).toBeDefined() }
+    for (const value of ['-1', '0', '151', '20.5', '']) { await level.setValue(value); expect(f.button('保存').attributes('disabled')).toBeDefined() }
     await level.setValue('19'); await f.wrapper.get('input[aria-label="金币"]').setValue('0'); expect(f.button('保存').attributes('disabled')).toBeUndefined()
     await f.wrapper.get('input[aria-label="体力"]').setValue('11'); expect(f.button('保存').attributes('disabled')).toBeDefined()
     expect(editApi).not.toHaveBeenCalled(); f.wrapper.unmount()
@@ -99,7 +99,7 @@ describe('编辑用户数据', () => {
   })
   it('冲突时读取新值并清空旧意图，重新编辑后才能保存，不自动重提旧值', async () => {
     const f = await setup(); await f.open(); await f.wrapper.get('input[aria-label="当前关卡"]').setValue('25')
-    detailApi.mockResolvedValueOnce(snapshot('10000002', 330, 30)); editApi.mockRejectedValueOnce(new ApiRequestError(409, 'ADMIN_PROGRESS_BACKWARD_FORBIDDEN', '关卡只能向前调整'))
+    detailApi.mockResolvedValueOnce(snapshot('10000002', 330, 30)); editApi.mockRejectedValueOnce(new ApiRequestError(409, 'ADMIN_PLAYER_DATA_CONFLICT', '用户数据已变化，请刷新后重新编辑'))
     await f.button('保存').trigger('click'); await flushPromises()
     expect((f.wrapper.get('input[aria-label="当前关卡"]').element as HTMLInputElement).value).toBe('30'); expect(f.button('保存').attributes('disabled')).toBeDefined()
     expect(editApi).toHaveBeenCalledTimes(1); await f.wrapper.get('input[aria-label="当前关卡"]').setValue('31')
@@ -122,4 +122,16 @@ describe('编辑用户数据', () => {
     editApi.mockResolvedValue({player:{...snapshot('10000002', 0, 5), assets:null},alreadyApplied:false}); await f.button('保存').trigger('click'); await flushPromises()
     expect(editApi.mock.calls[0]?.[1].changes).toEqual({currentLevel:5}); f.wrapper.unmount()
   })
+})
+
+it('回退到第1关必须确认，并能在第1关再次重置引导', async()=>{
+ const f=await setup();await f.open();
+ editApi.mockResolvedValue({player:snapshot('10000002',300,1),alreadyApplied:false});
+ await f.wrapper.get('input[aria-label="当前关卡"]').setValue('1')
+ await f.button('保存').trigger('click');await flushPromises()
+ expect(f.confirm.mock.calls[0]?.[0]).toMatch(/19.*1.*新手引导/)
+ expect(editApi.mock.calls[0]?.[1].changes).toEqual({currentLevel:1})
+ await f.open();await f.button('重置新手引导').trigger('click');await flushPromises()
+ expect(editApi.mock.calls[1]?.[1].changes).toEqual({currentLevel:1})
+ f.wrapper.unmount()
 })

@@ -46,7 +46,6 @@ const formValid = computed(() => !!player.value && fields.every(field => {
   if (field !== 'currentLevel' && !player.value!.assets) return true
   const raw = draft.value[field]?.trim() ?? '', value = Number(raw), option = fieldOptions[field]
   return /^\d+$/.test(raw) && Number.isSafeInteger(value) && value >= option.min && value <= option.max
-    && (field !== 'currentLevel' || value >= (player.value!.progress?.currentLevel ?? 1))
 }) && Object.keys(changes.value).length > 0)
 let generation = 0
 function isCurrent(ticket: number, id: string) { return ticket === generation && id === String(route.params.playerId) }
@@ -69,25 +68,31 @@ async function load() {
     if (ticket === generation) errorMessage.value = error instanceof Error ? error.message : '用户详情加载失败'
   } finally { if (ticket === generation) loading.value = false }
 }
-async function submitEdit() {
+const canResetFirst = computed(() => !!player.value && (player.value.progress?.currentLevel ?? 1) === 1
+  && !Object.keys(changes.value).length && !retryRequest.value && !submitting.value)
+async function submitEdit(resetFirst = false) {
   const activePlayer = player.value
   if (!canEdit.value || !activePlayer || !editVisible.value || submitting.value || loading.value) return
   const ticket = generation, id = activePlayer.id
-  if (!isCurrent(ticket, id) || (!retryRequest.value && !formValid.value)) return
+  if (!isCurrent(ticket, id) || (resetFirst ? !canResetFirst.value : !retryRequest.value && !formValid.value)) return
   const values = currentValues(activePlayer)
+  const updated = resetFirst ? { currentLevel: 1 } : { ...changes.value }
   const request = retryRequest.value ?? {
-    opId: globalThis.crypto.randomUUID(), changes: { ...changes.value },
+    opId: globalThis.crypto.randomUUID(), changes: updated,
     expected: { adminRevision: activePlayer.assets?.adminRevision ?? 0, walletRevision: activePlayer.assets?.walletRevision ?? 0,
-      values: Object.fromEntries(Object.keys(changes.value).map(key => [key, values[key as RebuildPlayerDataField]])) },
+      values: Object.fromEntries(Object.keys(updated).map(key => [key, values[key as RebuildPlayerDataField]])) },
   }
   submitting.value = true; editError.value = ''
   let refresh = false
   try {
     if (!retryRequest.value && request.changes.currentLevel !== undefined) {
       try {
+        const target = request.changes.currentLevel
+        const action = target === 1 ? '重置新手引导' : target < values.currentLevel ? '回退关卡' : '推进关卡'
+        const extra = target === 1 ? '将从头播放新手引导。' : target < values.currentLevel && target <= 5 ? '将重新播放对应的新手引导。' : ''
         await ElMessageBox.confirm(
-          `玩家 ${id} 将从第 ${values.currentLevel} 关推进到第 ${request.changes.currentLevel} 关。原关卡的续玩存档将失效，保存后无法在后台回退。确认保存本次修改吗？`,
-          '确认推进关卡',
+          `玩家 ${id} 将从第 ${values.currentLevel} 关调整到第 ${target} 关。原关卡的续玩存档将失效。${extra}确认保存本次修改吗？`,
+          `确认${action}`,
           { type: 'warning', confirmButtonText: '确认修改', cancelButtonText: '取消', closeOnClickModal: false },
         )
       } catch { return }
@@ -163,7 +168,7 @@ onBeforeUnmount(() => { generation++ })
       :show-close="!submitting"
     >
       <el-alert v-if="editError" :title="editError" type="error" show-icon :closable="false" />
-      <el-form label-width="110px" class="edit-form" @submit.prevent="submitEdit">
+      <el-form label-width="110px" class="edit-form" @submit.prevent="submitEdit()">
         <el-form-item v-for="(option, field) in fieldOptions" :key="field" :label="option.label">
           <el-input
             v-model="draft[field]" :aria-label="option.label" inputmode="numeric"
@@ -171,10 +176,11 @@ onBeforeUnmount(() => { generation++ })
           />
         </el-form-item>
       </el-form>
-      <small>关卡只能向前调整。游戏同步后，新开局时生效。</small>
+      <small>关卡可向前或向后调整。调到第 1 关会重置新手引导。</small>
       <template #footer>
+        <el-button v-if="canResetFirst" type="warning" plain @click="submitEdit(true)">重置新手引导</el-button>
         <el-button :disabled="submitting" @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" :disabled="!player || loading || (!retryRequest && !formValid)" @click="submitEdit">
+        <el-button type="primary" :loading="submitting" :disabled="!player || loading || (!retryRequest && !formValid)" @click="submitEdit()">
           {{ retryRequest ? '重试保存' : '保存' }}
         </el-button>
       </template>
