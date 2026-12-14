@@ -55,3 +55,19 @@ export function adjustRebuildPlayerAssets(playerId: string, adjustment: RebuildA
     body: adjustment,
   })
 }
+
+export type RebuildPlayerDataField = RebuildAsset | 'currentLevel'
+export interface RebuildPlayerDataEdit {
+  readonly opId: string
+  readonly changes: Partial<Record<RebuildPlayerDataField, number>>
+  readonly expected: {
+    readonly adminRevision: number
+    readonly walletRevision: number
+    readonly values: Partial<Record<RebuildPlayerDataField, number>>
+  }
+}
+export function editRebuildPlayerData(playerId: string, input: RebuildPlayerDataEdit) {
+  return apiRequest<{ readonly player: RebuildPlayer; readonly alreadyApplied: boolean }>(`/admin/v1/players/${encodeURIComponent(playerId)}/data`, {
+    method: 'POST', body: input,
+  })
+}
