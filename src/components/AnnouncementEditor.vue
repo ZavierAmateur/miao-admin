@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { createAnnouncement, getAnnouncement, updateAnnouncement, uploadFile, type AnnouncementChannel, type AnnouncementImage, type AnnouncementPlatform, type AnnouncementStatus } from '../api/adminAnnouncements'
 import { ApiRequestError } from '../api/types'
+import AnnouncementPlatforms from './AnnouncementPlatforms.vue'
 import SimpleRichTextEditor from './SimpleRichTextEditor.vue'
 
 const props = withDefaults(defineProps<{
@@ -166,13 +167,11 @@ function cancel(): void {
           <el-form-item label="公告标题" class="full"><el-input v-model="form.title" maxlength="100" show-word-limit placeholder="请输入公告标题" /></el-form-item>
           <el-form-item label="状态"><el-segmented v-model="form.status" :options="[{ label: '停用', value: 'draft' }, { label: '启用', value: 'published' }]" /></el-form-item>
           <el-form-item class="full" label="投放平台（可多选）">
-            <el-checkbox-group v-model="form.platforms">
-              <el-checkbox v-for="option in platformOptions" :key="option.value" :value="option.value">{{ option.label }}</el-checkbox>
-            </el-checkbox-group>
+            <AnnouncementPlatforms v-model="form.platforms" :options="platformOptions" />
           </el-form-item>
           <el-form-item label="置顶"><div class="switch-field"><el-switch v-model="form.pinned" /><span>排在普通公告之前</span></div></el-form-item>
           <el-form-item label="排序（数值越大越靠前）"><el-input-number v-model="form.sortOrder" :min="-100000" :max="100000" /></el-form-item>
-          <el-form-item class="full" label="进入首页时自动弹出"><div class="switch-field"><el-switch v-model="form.autoPopup" /><span>每次启动最多弹一条。读过的内容不再弹出，更新正文、标题或图片后重新提醒。</span></div></el-form-item>
+          <el-form-item class="full" label="进入首页时自动弹出"><div class="switch-field"><el-switch v-model="form.autoPopup" /><span>可同时开启多条。每个账号每次启动最多弹一条未读公告，置顶优先，同级按排序值从大到小。更新标题、正文或图片后会重新提醒。</span></div></el-form-item>
           <el-form-item label="开始时间"><el-date-picker v-model="startsAt" type="datetime" placeholder="不填表示立即生效" style="width: 100%" /></el-form-item>
           <el-form-item label="结束时间"><el-date-picker v-model="endsAt" type="datetime" placeholder="不填表示长期有效" style="width: 100%" /></el-form-item>
         </div>

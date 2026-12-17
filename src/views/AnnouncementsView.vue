@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { deleteAnnouncement, getAnnouncement, listAnnouncements, updateAnnouncement, type AnnouncementChannel, type AnnouncementInput, type AnnouncementListItem, type AnnouncementPlatform, type AnnouncementStatus } from '../api/adminAnnouncements'
 import { ApiRequestError } from '../api/types'
 import { useAuthStore } from '../stores/auth'
+import AnnouncementPlatforms from '../components/AnnouncementPlatforms.vue'
 import AnnouncementEditor from '../components/AnnouncementEditor.vue'
 
 const router = useRouter()
@@ -137,8 +138,8 @@ function changeStatus(value: unknown, selected: unknown): void {
   void updateRow(value as AnnouncementListItem, { status: selected ? 'published' : 'draft' }, '公告状态已更新')
 }
 
-function changePlatforms(value: unknown, selected: unknown): void {
-  void updateRow(value as AnnouncementListItem, { platforms: selected as AnnouncementPlatform[] }, '投放平台已更新')
+function changePlatforms(value: unknown, selected: AnnouncementPlatform[]): void {
+  void updateRow(value as AnnouncementListItem, { platforms: selected }, '投放平台已更新')
 }
 
 function changeAutoPopup(value: unknown, selected: unknown): void {
@@ -239,14 +240,11 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="平台" min-width="130" align="center">
           <template #default="scope">
-            <el-select
-              class="table-select platform-select" size="small" :model-value="scope.row.platforms" multiple collapse-tags
-              collapse-tags-tooltip :max-collapse-tags="1"
+            <AnnouncementPlatforms
+              class="table-select platform-select" inline :options="platformOptions" :model-value="scope.row.platforms"
               :disabled="!auth.hasPermission('config:write') || rowSaving[scope.row.id]"
-              :loading="rowSaving[scope.row.id]" @change="changePlatforms(scope.row, $event)"
-            >
-              <el-option v-for="option in platformOptions" :key="option.value" :label="option.label" :value="option.value" />
-            </el-select>
+              :loading="rowSaving[scope.row.id]" @update:model-value="changePlatforms(scope.row, $event)"
+            />
           </template>
         </el-table-column>
         <el-table-column prop="sortOrder" label="排序" min-width="70" align="center" />
