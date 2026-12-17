@@ -3,7 +3,7 @@ import { BellFilled, Delete, Edit, Plus, Refresh, Search } from '@element-plus/i
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { deleteAnnouncement, getAnnouncement, listAnnouncements, updateAnnouncement, type AnnouncementInput, type AnnouncementListItem, type AnnouncementPlatform, type AnnouncementStatus } from '../api/adminAnnouncements'
+import { deleteAnnouncement, getAnnouncement, listAnnouncements, updateAnnouncement, type AnnouncementChannel, type AnnouncementInput, type AnnouncementListItem, type AnnouncementPlatform, type AnnouncementStatus } from '../api/adminAnnouncements'
 import { ApiRequestError } from '../api/types'
 import { useAuthStore } from '../stores/auth'
 import AnnouncementEditor from '../components/AnnouncementEditor.vue'
@@ -13,6 +13,7 @@ const route = useRoute()
 const auth = useAuthStore()
 const loading = ref(false)
 const errorMessage = ref('')
+const platformOptions = ref<AnnouncementChannel[]>([])
 const rows = ref<AnnouncementListItem[]>([])
 const page = ref(1)
 const pageSize = 20
@@ -35,6 +36,7 @@ async function load(): Promise<void> {
       status: filters.status || undefined,
       platform: filters.platform || undefined,
     })
+    platformOptions.value = [...result.platformOptions]
     rows.value = [...result.items]
     total.value = result.total
   } catch (error) {
@@ -110,33 +112,19 @@ async function updateRow(
   rowSaving[row.id] = true
   try {
     const current = await getAnnouncement(row.id)
-    const updated = await updateAnnouncement(row.id, {
+    await updateAnnouncement(row.id, {
       title: current.title,
       contentHtml: current.contentHtml,
       images: current.images,
       status: patch.status ?? current.status,
       platforms: patch.platforms ?? current.platforms,
+      pinned: current.pinned,
       sortOrder: current.sortOrder,
       autoPopup: patch.autoPopup ?? current.autoPopup,
       startsAt: current.startsAt,
       endsAt: current.endsAt,
     })
-    const index = rows.value.findIndex((item) => item.id === row.id)
-    if (index >= 0) {
-      rows.value[index] = {
-        id: updated.id,
-        title: updated.title,
-        status: updated.status,
-        platforms: [...updated.platforms],
-        sortOrder: updated.sortOrder,
-        autoPopup: updated.autoPopup,
-        startsAt: updated.startsAt,
-        endsAt: updated.endsAt,
-        imageCount: updated.images.length,
-        createdAt: updated.createdAt,
-        updatedAt: updated.updatedAt,
-      }
-    }
+    await load()
     ElMessage.success(successMessage)
   } catch (error) {
     ElMessage.error(error instanceof ApiRequestError ? error.message : '公告更新失败')
@@ -163,9 +151,11 @@ function formatTime(value: number): string {
 }
 
 onMounted(() => {
-  editingId.value = typeof route.query.edit === 'string' ? route.query.edit : ''
-  createVisible.value = route.query.action === 'new' || Boolean(editingId.value)
-  void load()
+  void load().then(() => {
+    if (!auth.hasPermission('config:write') || !platformOptions.value.length) return
+    editingId.value = typeof route.query.edit === 'string' ? route.query.edit : ''
+    createVisible.value = route.query.action === 'new' || Boolean(editingId.value)
+  })
 })
 </script>
 
@@ -183,7 +173,7 @@ onMounted(() => {
       </div>
       <el-button
         v-if="auth.hasPermission('config:write')" type="primary" size="large" :icon="Plus"
-        @click="openCreate"
+        :disabled="!platformOptions.length" @click="openCreate"
       >
         新增公告
       </el-button>
@@ -211,7 +201,7 @@ onMounted(() => {
             <el-option
               label="全部"
               value=""
-            /><el-option label="微信" value="wechat" /><el-option label="抖音" value="bytedance" />
+            /><el-option v-for="option in platformOptions" :key="option.value" :label="option.label" :value="option.value" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -233,7 +223,7 @@ onMounted(() => {
           <template #default="scope">
             <div class="title-cell">
               <span class="announcement-dot" :class="scope.row.status" />
-              <div><strong>{{ scope.row.title }}</strong><small>更新于 {{ formatTime(scope.row.updatedAt) }}</small></div>
+              <div><el-tag v-if="scope.row.pinned" size="small" type="warning">置顶</el-tag> <strong>{{ scope.row.title }}</strong><small>更新于 {{ formatTime(scope.row.updatedAt) }}</small></div>
             </div>
           </template>
         </el-table-column>
@@ -255,7 +245,7 @@ onMounted(() => {
               :disabled="!auth.hasPermission('config:write') || rowSaving[scope.row.id]"
               :loading="rowSaving[scope.row.id]" @change="changePlatforms(scope.row, $event)"
             >
-              <el-option label="微信" value="wechat" /><el-option label="抖音" value="bytedance" />
+              <el-option v-for="option in platformOptions" :key="option.value" :label="option.label" :value="option.value" />
             </el-select>
           </template>
         </el-table-column>
@@ -323,7 +313,7 @@ onMounted(() => {
           </div>
         </div>
       </template>
-      <AnnouncementEditor :announcement-id="editingId" @saved="saved" @cancel="closeCreate" />
+      <AnnouncementEditor :key="editingId" :platform-options="platformOptions" :announcement-id="editingId" @saved="saved" @cancel="closeCreate" />
     </el-dialog>
   </section>
 </template>

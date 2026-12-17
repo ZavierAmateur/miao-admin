@@ -21,7 +21,7 @@ describe('adminAnnouncements', () => {
     vi.stubGlobal('fetch', fetchMock)
     const input = {
       title: '旅行公告', contentHtml: '<p>正文</p>', images: [], status: 'draft' as const,
-      platforms: ['wechat'] as const, sortOrder: 0, autoPopup: false, startsAt: 0, endsAt: 0,
+      platforms: ['douyin', 'tiktok', 'ios', 'android'] as const, pinned: true, sortOrder: 0, autoPopup: false, startsAt: 0, endsAt: 0,
     }
 
     await createAnnouncement(input)
@@ -31,13 +31,13 @@ describe('adminAnnouncements', () => {
     expect(createUrl).toBe('/admin/v1/announcements')
     expect(createOptions.method).toBe('POST')
     expect((createOptions.headers as Headers).get('content-type')).toBe('application/json')
-    expect(JSON.parse(createOptions.body as string)).toMatchObject({ title: '旅行公告', images: [] })
+    expect(JSON.parse(createOptions.body as string)).toMatchObject({ title: '旅行公告', images: [], pinned: true, platforms: ['douyin','tiktok','ios','android'] })
     const [deleteUrl, deleteOptions] = fetchMock.mock.calls[1]!
     expect(deleteUrl).toBe('/admin/v1/announcements/announcement%2F1')
     expect(deleteOptions.method).toBe('DELETE')
   })
 
-  it('通用文件上传使用 FormData 且不手动设置 Content-Type', async () => {
+  it('公告专用图片上传使用 FormData 且不手动设置 Content-Type', async () => {
     const fetchMock = vi.fn().mockResolvedValue(success({ fileId: 'file-1' }))
     vi.stubGlobal('fetch', fetchMock)
     const file = new File([new Uint8Array([1, 2, 3])], 'poster.png', { type: 'image/png' })
@@ -45,7 +45,7 @@ describe('adminAnnouncements', () => {
     await uploadFile(file)
 
     const [url, options] = fetchMock.mock.calls[0]!
-    expect(url).toBe('/admin/v1/files/upload')
+    expect(url).toBe('/admin/v1/announcements/images')
     expect(options.method).toBe('POST')
     expect(options.body).toBeInstanceOf(FormData)
     expect((options.headers as Headers).has('content-type')).toBe(false)

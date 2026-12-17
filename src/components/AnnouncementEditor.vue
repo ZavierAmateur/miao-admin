@@ -2,11 +2,12 @@
 import { ArrowDown, ArrowUp, Delete, UploadFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { createAnnouncement, getAnnouncement, updateAnnouncement, uploadFile, type AnnouncementImage, type AnnouncementPlatform, type AnnouncementStatus } from '../api/adminAnnouncements'
+import { createAnnouncement, getAnnouncement, updateAnnouncement, uploadFile, type AnnouncementChannel, type AnnouncementImage, type AnnouncementPlatform, type AnnouncementStatus } from '../api/adminAnnouncements'
 import { ApiRequestError } from '../api/types'
 import SimpleRichTextEditor from './SimpleRichTextEditor.vue'
 
 const props = withDefaults(defineProps<{
+  platformOptions: readonly AnnouncementChannel[]
   announcementId?: string
 }>(), {
   announcementId: '',
@@ -38,10 +39,11 @@ const form = reactive<{
   images: EditableImage[]
   status: AnnouncementStatus
   platforms: AnnouncementPlatform[]
+  pinned: boolean
   sortOrder: number
   autoPopup: boolean
 }>({
-  title: '', contentHtml: '<p><br></p>', images: [], status: 'draft', platforms: ['wechat'], sortOrder: 0, autoPopup: false,
+  title: '', contentHtml: '<p><br></p>', images: [], status: 'draft', platforms: props.platformOptions.some(o => o.value === 'wechat') ? ['wechat'] : [], pinned: false, sortOrder: 0, autoPopup: false,
 })
 
 async function load(): Promise<void> {
@@ -55,6 +57,7 @@ async function load(): Promise<void> {
     form.images = value.images.map((image) => ({ ...image }))
     form.status = value.status
     form.platforms = [...value.platforms]
+    form.pinned = value.pinned
     form.sortOrder = value.sortOrder
     form.autoPopup = value.autoPopup
     startsAt.value = value.startsAt > 0 ? new Date(value.startsAt) : null
@@ -110,6 +113,7 @@ function removeImage(index: number): void {
 }
 
 async function save(): Promise<void> {
+  if (uploading.value || saving.value || loading.value || errorMessage.value) return
   const title = form.title.trim()
   const plainText = form.contentHtml.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()
   if (!title) { ElMessage.warning('请输入公告标题'); return }
@@ -127,6 +131,7 @@ async function save(): Promise<void> {
       images: form.images.map((image): AnnouncementImage => ({ ...image, alt: image.alt.trim() })),
       status: form.status,
       platforms: [...form.platforms],
+      pinned: form.pinned,
       sortOrder: form.sortOrder,
       autoPopup: form.autoPopup,
       startsAt: start,
@@ -160,9 +165,14 @@ function cancel(): void {
         <div class="form-grid">
           <el-form-item label="公告标题" class="full"><el-input v-model="form.title" maxlength="100" show-word-limit placeholder="请输入公告标题" /></el-form-item>
           <el-form-item label="状态"><el-segmented v-model="form.status" :options="[{ label: '停用', value: 'draft' }, { label: '启用', value: 'published' }]" /></el-form-item>
-          <el-form-item label="投放平台"><el-checkbox-group v-model="form.platforms"><el-checkbox-button value="wechat">微信</el-checkbox-button><el-checkbox-button value="bytedance">抖音</el-checkbox-button></el-checkbox-group></el-form-item>
+          <el-form-item class="full" label="投放平台（可多选）">
+            <el-checkbox-group v-model="form.platforms">
+              <el-checkbox v-for="option in platformOptions" :key="option.value" :value="option.value">{{ option.label }}</el-checkbox>
+            </el-checkbox-group>
+          </el-form-item>
+          <el-form-item label="置顶"><div class="switch-field"><el-switch v-model="form.pinned" /><span>排在普通公告之前</span></div></el-form-item>
           <el-form-item label="排序（数值越大越靠前）"><el-input-number v-model="form.sortOrder" :min="-100000" :max="100000" /></el-form-item>
-          <el-form-item label="打开游戏时自动弹出"><div class="switch-field"><el-switch v-model="form.autoPopup" /><span>{{ form.autoPopup ? '已开启' : '未开启' }}</span></div></el-form-item>
+          <el-form-item class="full" label="进入首页时自动弹出"><div class="switch-field"><el-switch v-model="form.autoPopup" /><span>每次启动最多弹一条。读过的内容不再弹出，更新正文、标题或图片后重新提醒。</span></div></el-form-item>
           <el-form-item label="开始时间"><el-date-picker v-model="startsAt" type="datetime" placeholder="不填表示立即生效" style="width: 100%" /></el-form-item>
           <el-form-item label="结束时间"><el-date-picker v-model="endsAt" type="datetime" placeholder="不填表示长期有效" style="width: 100%" /></el-form-item>
         </div>
@@ -171,15 +181,15 @@ function cancel(): void {
       <el-card shadow="never" class="editor-card content-card">
         <template #header><div class="section-title"><span class="section-index">2</span><div><strong>公告正文</strong><small>建议简洁清晰，重点信息尽量前置</small></div></div></template>
         <SimpleRichTextEditor v-model="form.contentHtml" />
-        <div class="editor-tip">支持局部文字颜色、粗体/斜体/下划线组合、删除线、列表和多种对齐方式；图片将在正文后依次展示。</div>
+        <div class="editor-tip">游戏内保留文字颜色、粗体、斜体、下划线和列表。图片按下方顺序展示在正文后。</div>
       </el-card>
 
       <el-card shadow="never" class="editor-card image-card">
         <template #header><div class="section-title"><span class="section-index">3</span><div><strong>正文图片</strong><small>可选，最多上传 9 张图片</small></div></div></template>
         <div class="image-actions">
           <input ref="fileInput" class="file-input" type="file" accept="image/jpeg,image/png,image/webp" @change="handleFile">
-          <el-button :icon="UploadFilled" :loading="uploading" :disabled="form.images.length >= 9" @click="chooseFile">上传图片</el-button>
-          <span class="help-text">JPEG / PNG / WebP，单张不超过 5MB，最多 9 张。</span>
+          <el-button :icon="UploadFilled" :loading="uploading" :disabled="saving || form.images.length >= 9" @click="chooseFile">上传图片</el-button>
+          <span class="help-text">JPEG / PNG / WebP，单张不超过 5MB，上传后自动生成 WebP，多平台共用一份。</span>
         </div>
         <el-empty v-if="form.images.length === 0" description="暂无图片，游戏端将只展示正文" :image-size="72" />
         <div v-else class="image-list">
@@ -188,7 +198,7 @@ function cancel(): void {
             <div class="image-fields">
               <strong>第 {{ index + 1 }} 张</strong>
               <el-input v-model="image.alt" maxlength="200" show-word-limit placeholder="图片说明（可选）" />
-              <a :href="image.url" target="_blank" rel="noreferrer">打开原图</a>
+              <a :href="image.url" target="_blank" rel="noreferrer">查看 WebP</a>
             </div>
             <div class="image-row-actions">
               <el-button circle :icon="ArrowUp" :disabled="index === 0" title="上移" @click="moveImage(index, -1)" />
@@ -202,7 +212,7 @@ function cancel(): void {
       <div class="footer-actions">
         <div class="footer-hint">{{ form.status === 'published' ? '启用：保存后将按生效时间向所选平台展示' : '停用：不会在游戏端展示' }}</div>
         <el-button size="large" @click="cancel">取消</el-button>
-        <el-button type="primary" size="large" :loading="saving" @click="save">{{ isEditing ? '保存修改' : '创建公告' }}</el-button>
+        <el-button type="primary" size="large" :disabled="uploading || loading || !!errorMessage" :loading="saving" @click="save">{{ isEditing ? '保存修改' : '创建公告' }}</el-button>
       </div>
     </el-form>
   </section>

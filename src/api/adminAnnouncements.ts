@@ -1,7 +1,9 @@
 import { apiRequest } from './client'
 
 export type AnnouncementStatus = 'draft' | 'published'
-export type AnnouncementPlatform = 'wechat' | 'bytedance'
+// 服务端返回可投放渠道，列表、筛选和编辑共用这一份清单。
+export type AnnouncementPlatform = string
+export interface AnnouncementChannel { readonly value: string; readonly label: string }
 
 export interface AnnouncementImage {
   readonly fileId: string
@@ -16,6 +18,7 @@ export interface AnnouncementInput {
   readonly images: readonly AnnouncementImage[]
   readonly status: AnnouncementStatus
   readonly platforms: readonly AnnouncementPlatform[]
+  readonly pinned: boolean
   readonly sortOrder: number
   readonly autoPopup: boolean
   readonly startsAt: number
@@ -35,6 +38,7 @@ export interface AnnouncementListItem {
   readonly title: string
   readonly status: AnnouncementStatus
   readonly platforms: readonly AnnouncementPlatform[]
+  readonly pinned: boolean
   readonly sortOrder: number
   readonly autoPopup: boolean
   readonly startsAt: number
@@ -62,6 +66,7 @@ export interface UploadedFile {
 }
 
 export function listAnnouncements(query: AnnouncementQuery = {}): Promise<{
+  readonly platformOptions: readonly AnnouncementChannel[]
   readonly items: readonly AnnouncementListItem[]
   readonly page: number
   readonly pageSize: number
@@ -94,5 +99,5 @@ export function deleteAnnouncement(id: string): Promise<{ readonly deleted: true
 export function uploadFile(file: File): Promise<UploadedFile> {
   const form = new FormData()
   form.append('file', file)
-  return apiRequest('/admin/v1/files/upload', { method: 'POST', body: form })
+  return apiRequest('/admin/v1/announcements/images', { method: 'POST', body: form })
 }

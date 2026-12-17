@@ -13,6 +13,10 @@
 
 产物分别为 `dist/test`、`dist/production`，均使用同源 `/admin/v1/*`；部署端仍需核对源提交、环境响应和产物。分支规则不代替数据库与服务配置隔离。新版服务必须显式配置APP_ENV=test或production；三个玩家相关集合由环境固定选择，缺环境不能回落。
 
+## 公告管理
+
+测试分支后台入口为 /announcements。登录后需要 config:read 权限，新增、编辑和图片上传需要 config:write。投放平台清单来自管理 API，图片上传使用 /admin/v1/announcements/images。管理 API 和游戏 API 应同时接入对应环境的公告集合。目录、WebP 工作流和测试步骤见服务端仓库 docs/公告投放与图片目录.md。
+
 ## 已完成与待完成
 
 测试后台与管理API已部署，支持重构玩家资料、单金币余额、体力、四种道具、进度和分平台榜，以及轻量资产调整。新版游戏配套请求和手机调整同步已验证。详细协议、迁移和验证见服务端 `docs/verification/2026-12-12-single-wallet.md`；更早的只读后台或分来源金币说明均为历史记录。
